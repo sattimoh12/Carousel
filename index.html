@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carousel</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carousel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0a0c">
+<link rel="apple-touch-icon" href="carousel-icon.png">
+<link rel="icon" href="carousel-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Single visual world on purpose: a darkened projection room. Every colour is
+   painted explicitly so the page never borrows a host ground. */
+:root{
+  --room:#0b0a0c;        /* near-black, a hair of violet */
+  --room2:#141216;
+  --edge:#2a262b;
+  --bone:#ece6dc;
+  --dust:#8d867c;
+  --lamp:#f0a93b;        /* the bulb — the one accent */
+  --pad-t:env(safe-area-inset-top,0px);
+  --pad-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;padding:0;overflow:hidden}
+body{
+  background:var(--room);color:var(--bone);
+  font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  user-select:none;
+}
+img{display:block;max-width:100%}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
+
+/* ---------- stage ---------- */
+#stage{position:fixed;inset:0;background:var(--room)}
+.slot{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
+.slot.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.slot{transition:none}}
+.slot .bg{
+  position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;
+  filter:blur(46px) saturate(1.35) brightness(.42);
+  transform:scale(1.04);
+}
+.slot .veil{position:absolute;inset:0;
+  background:radial-gradient(120% 90% at 50% 38%,rgba(11,10,12,.18),rgba(11,10,12,.86) 78%)}
+.slot .plate{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:calc(var(--pad-t) + 62px) clamp(18px,5vw,74px) clamp(150px,22vh,210px);
+}
+.slot .shot{
+  max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;
+  border:1px solid rgba(236,230,220,.22);
+  box-shadow:0 26px 70px rgba(0,0,0,.62), 0 0 0 7px rgba(11,10,12,.55);
+  background:#121016;
+}
+/* the image is the link — hover lifts the mount slightly */
+#shotlink{position:absolute;inset:0;z-index:3;display:block}
+@media(hover:hover){#stage:hover .slot.on .shot{border-color:rgba(240,169,59,.55)}}
+
+/* ---------- edge steppers ---------- */
+.step{position:fixed;top:0;bottom:0;width:clamp(56px,11vw,124px);z-index:6;
+  display:flex;align-items:center;justify-content:center;color:var(--bone);
+  opacity:0;transition:opacity .18s}
+.step.l{left:0;justify-content:flex-start;padding-left:14px}
+.step.r{right:0;justify-content:flex-end;padding-right:14px}
+.step:hover,.step:focus-visible{opacity:1;background:linear-gradient(to right,rgba(11,10,12,.55),transparent)}
+.step.r:hover,.step.r:focus-visible{background:linear-gradient(to left,rgba(11,10,12,.55),transparent)}
+.step svg{width:26px;height:26px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}
+
+/* ---------- top bar ---------- */
+.prog{position:fixed;top:0;left:0;right:0;height:2px;z-index:20;background:rgba(236,230,220,.10)}
+.prog i{display:block;height:100%;background:var(--lamp);transform:scaleX(0);transform-origin:0 50%;will-change:transform}
+.bar{position:fixed;top:0;left:0;right:0;z-index:15;display:flex;align-items:center;gap:10px;
+  padding:calc(var(--pad-t) + 12px) clamp(14px,3vw,22px) 12px;
+  background:linear-gradient(to bottom,rgba(11,10,12,.82),transparent)}
+.mark{font-family:"Bodoni Moda",Didot,"Times New Roman",serif;font-size:17px;letter-spacing:.14em;
+  text-transform:uppercase;font-weight:500}
+.mark em{font-style:italic;color:var(--lamp)}
+.counter{font-size:11px;color:var(--dust);letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.spacer{flex:1}
+.tool{display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--dust);border:1px solid var(--edge);background:rgba(11,10,12,.6);padding:6px 9px;white-space:nowrap}
+.tool:hover{color:var(--bone);border-color:#4a434c}
+.tool[aria-pressed="true"]{color:var(--room);background:var(--bone);border-color:var(--bone)}
+.tool.saved{color:var(--lamp);border-color:rgba(240,169,59,.5)}
+.tool svg{width:13px;height:13px}
+
+/* ---------- caption ---------- */
+.cap{position:fixed;left:0;right:0;bottom:0;z-index:12;
+  padding:54px clamp(16px,4vw,42px) calc(var(--pad-b) + 22px);
+  background:linear-gradient(to top,rgba(8,7,9,.93) 32%,rgba(8,7,9,.72) 62%,transparent);
+  display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.capmain{min-width:0;flex:1 1 420px}
+.stamp{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--bone);border:1px solid rgba(236,230,220,.3);
+  padding:3px 8px;margin-bottom:10px}
+.stamp .pip{width:5px;height:5px;border-radius:50%;background:var(--lamp)}
+.stamp .pip.snap{background:var(--dust)}
+.stamp time{color:var(--dust);letter-spacing:.08em}
+.hed{font-family:"Bodoni Moda",Didot,"Times New Roman",serif;
+  font-size:clamp(21px,3.1vw,36px);line-height:1.15;font-weight:500;margin:0;
+  text-wrap:balance;max-width:26ch;text-shadow:0 2px 14px rgba(0,0,0,.75)}
+.hed a:hover{color:var(--lamp)}
+.read{display:inline-flex;align-items:center;gap:8px;margin-top:14px;
+  font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  border-bottom:1px solid var(--lamp);padding-bottom:3px;color:var(--lamp)}
+.read:hover{color:var(--bone);border-color:var(--bone)}
+.capside{display:flex;gap:8px;align-items:center;padding-bottom:3px}
+body.notext .cap{opacity:0;pointer-events:none}
+body.notext .bar{opacity:0;pointer-events:none}
+
+/* chrome sleeps when the room is quiet */
+.chrome{transition:opacity .45s ease}
+body.calm .bar{opacity:0;pointer-events:none}
+body.calm .cap{opacity:.42}
+body.calm{cursor:none}
+
+/* ---------- drawer ---------- */
+.scrim{position:fixed;inset:0;z-index:28;background:rgba(6,5,7,.72);backdrop-filter:blur(3px)}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:30;width:min(430px,100%);
+  background:var(--room2);border-left:1px solid var(--edge);
+  padding:calc(var(--pad-t) + 18px) 20px calc(var(--pad-b) + 24px);overflow-y:auto;
+  display:flex;flex-direction:column;gap:22px}
+.drawer h2{font-family:"Bodoni Moda",Didot,serif;font-size:15px;letter-spacing:.12em;
+  text-transform:uppercase;font-weight:500;margin:0 0 10px;color:var(--bone)}
+.drawer section{border-top:1px solid var(--edge);padding-top:18px}
+.drawer section:first-of-type{border-top:0;padding-top:0}
+.drawerhead{display:flex;align-items:center;gap:12px}
+.close{margin-left:auto;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dust)}
+.close:hover{color:var(--bone)}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;border:1px solid var(--edge);
+  color:var(--dust);padding:5px 9px;background:#0f0d11;display:inline-flex;align-items:center;gap:6px}
+.pill:hover{color:var(--bone);border-color:#4a434c}
+.pill[aria-pressed="true"]{background:var(--bone);color:var(--room);border-color:var(--bone)}
+.pill .pip{width:5px;height:5px;border-radius:50%;background:var(--dust)}
+.pill .pip.live{background:#6aa84f}
+.pill .pip.snap{background:var(--lamp)}
+.pill b{font-weight:400;opacity:.62;font-size:9.5px}
+.note{font-size:11.5px;color:var(--dust);line-height:1.5;margin:0 0 10px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:11.5px;color:var(--dust);align-items:baseline}
+.keys b{font-weight:400;color:var(--bone);border:1px solid var(--edge);padding:1px 7px;
+  justify-self:start;font-size:10.5px;background:#0f0d11}
+.savelist{display:flex;flex-direction:column;gap:8px}
+.sv{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--edge);background:#0f0d11;padding:8px}
+.sv img{width:66px;height:48px;object-fit:cover;flex:none;background:#181419}
+.sv .t{flex:1;min-width:0;font-family:"Bodoni Moda",Didot,serif;font-size:14px;line-height:1.25}
+.sv .t small{display:block;font-family:"IBM Plex Mono",monospace;font-size:9.5px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--dust);margin-top:4px}
+.sv .x{flex:none;color:var(--dust);font-size:14px;line-height:1;padding:2px 4px}
+.sv .x:hover{color:var(--lamp)}
+.raillist{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
+.rl{border:1px solid var(--edge);background:#0f0d11;padding:7px 9px}
+.rl:hover{border-color:var(--lamp)}
+.rl b{display:block;font-weight:500;font-size:12px;color:var(--bone)}
+.rl i{display:block;font-style:normal;font-size:9.5px;color:var(--dust);margin-top:2px;line-height:1.35}
+
+/* ---------- boot / toast ---------- */
+.boot{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;background:var(--room);text-align:center;padding:24px}
+.boot .big{font-family:"Bodoni Moda",Didot,serif;font-size:clamp(34px,7vw,64px);letter-spacing:.1em;
+  text-transform:uppercase;font-weight:500;line-height:1}
+.boot .big em{font-style:italic;color:var(--lamp)}
+.boot p{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dust);margin:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--pad-b) + 22px);z-index:25;
+  font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--bone);
+  background:rgba(11,10,12,.9);border:1px solid var(--edge);padding:8px 14px;
+  opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+
+@media(max-width:700px){
+  .slot .plate{padding:calc(var(--pad-t) + 52px) 10px clamp(126px,18vh,170px)}
+  .hed{max-width:none;font-size:clamp(19px,5.4vw,26px)}
+  .mark{display:none}
+  .step{display:none}
+  .bar{gap:6px;padding-inline:12px}
+  .counter{font-size:10px}
+  .tool{padding:8px 9px;font-size:10px}
+  .tool span{display:none}          /* icons carry it; labels would wrap */
+  #t-pace,#t-menu{font-size:10px}
+  .cap{padding:44px 16px calc(var(--pad-b) + 18px)}
+  .read{margin-top:12px;padding-bottom:6px}
+  .drawer{width:100%;border-left:0}
+}
+/* standalone home-screen app: no browser chrome to fall back on */
+@media(display-mode:standalone){
+  body.calm .cap{opacity:.55}
+}
+</style>
+</head>
+<body>
+
+<div class="prog"><i id="progbar"></i></div>
+
+<div id="stage">
+  <a id="shotlink" href="#" target="_blank" rel="noopener" aria-label="Open this article"></a>
+</div>
+
+<button class="step l" id="prev" aria-label="Previous picture">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 5l-7 7 7 7"/></svg>
+</button>
+<button class="step r" id="next" aria-label="Next picture">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 5l7 7-7 7"/></svg>
+</button>
+
+<div class="bar chrome">
+  <div class="mark">Car<em>ou</em>sel</div>
+  <div class="counter" id="counter">000 / 000</div>
+  <div class="spacer"></div>
+  <button class="tool" id="t-play" aria-label="Pause or resume">
+    <svg id="playicon" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.4" height="14"/><rect x="13.6" y="5" width="3.4" height="14"/></svg>
+    <span id="playlabel">Pause</span>
+  </button>
+  <button class="tool" id="t-pace">7s</button>
+  <button class="tool" id="t-save" aria-label="Save this one for later">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 8a4 4 0 0 1 7-2.6c0 4.8-7 14.6-7 14.6z"/></svg>
+    <span id="savelabel">Save</span>
+  </button>
+  <button class="tool" id="t-menu">Sources</button>
+</div>
+
+<div class="cap chrome" id="cap">
+  <div class="capmain">
+    <span class="stamp"><span class="pip" id="pip"></span><span id="src">—</span><time id="when"></time></span>
+    <h1 class="hed"><a id="hed" href="#" target="_blank" rel="noopener">Loading the room…</a></h1>
+    <a class="read" id="read" href="#" target="_blank" rel="noopener">Read the article
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="boot" id="boot">
+  <div class="big">Car<em>ou</em>sel</div>
+  <p id="bootnote">Loading the tray…</p>
+</div>
+
+<div id="drawerwrap" hidden>
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" role="dialog" aria-label="Sources and settings">
+    <div class="drawerhead">
+      <h2 style="margin:0">The tray</h2>
+      <button class="close" id="closedrawer">Close ✕</button>
+    </div>
+
+    <section>
+      <p class="note" id="feednote"></p>
+      <div class="row" id="sources"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="pill" id="p-all">All on</button>
+        <button class="pill" id="p-none">All off</button>
+        <button class="pill" id="p-order">Order: shuffled</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Saved <span class="counter" id="savecount"></span></h2>
+      <div class="savelist" id="savelist"></div>
+    </section>
+
+    <section>
+      <h2>Keys</h2>
+      <div class="keys">
+        <b>← →</b><span>back / forward</span>
+        <b>Space</b><span>pause the tray</span>
+        <b>Enter</b><span>open the article</span>
+        <b>S</b><span>save for later</span>
+        <b>T</b><span>hide all text — pictures only</span>
+        <b>F</b><span>full screen</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>No feed — open these yourself</h2>
+      <p class="note">These publish nothing a browser can read, so they can't join the tray.</p>
+      <div class="raillist" id="rail"></div>
+    </section>
+  </aside>
+</div>
+
+<script>
+/* ===========================================================
+   LIVE — open JSON feeds, fetched on load.
+   [key, label, base, path]
+   =========================================================== */
+const LIVE = [
+  ["colossal",  "Colossal",        "https://www.thisiscolossal.com", "/wp-json/wp/v2/posts"],
+  ["ignant",    "Ignant",          "https://www.ignant.com",         "/wp-json/wp/v2/posts"],
+  ["asx",       "AmericanSuburbX", "https://americansuburbx.com",    "/wp-json/wp/v2/posts"],
+  ["curated",   "Something Curated","https://somethingcurated.com",  "/wp-json/wp/v2/posts"],
+  ["elephant",  "Elephant",        "https://elephant.art",           "/wp-json/wp/v2/posts"],
+  ["mousse",    "Mousse",          "https://www.moussemagazine.it",  "/wp-json/wp/v2/posts"],
+  ["artpapers", "Art Papers",      "https://www.artpapers.org",      "/wp-json/wp/v2/posts"],
+  ["apollo",    "Apollo",          "https://www.apollo-magazine.com","/wp-json/wp/v2/posts"],
+  ["aesthetica","Aesthetica",      "https://aestheticamagazine.com", "/wp-json/wp/v2/posts"],
+  ["hifructose","Hi-Fructose",     "https://hifructose.com",         "/wp-json/wp/v2/posts"],
+  ["aperture",  "Aperture",        "https://aperture.org",           "/wp-json/wp/v2/posts"]
+];
+
+/* ===========================================================
+   SNAPSHOT — these refuse outside reading. Captured 17 Sep 2026.
+   =========================================================== */
+const BAKED = {
+  frieze: ["Frieze", [
+["The Breadth of Asia’s Art Market Takes Centre Stage at Frieze Seoul 2026","https://www.frieze.com/article/frieze-seoul-2026-asia-art-market-sales-prizes-acquisitions","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Frieze_Seoul_2026.jpg?VersionId=cAJ86sqqJ_tH6y3P_XLLwhF4Vg2SPGMp&itok=KYGrl_7B"],
+["The Moths in Minne Kersten’s Attic","https://www.frieze.com/article/minne-kersten-room-temperature-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/minne-kersten-room-temperature-thumb-2026.jpg?VersionId=sK89oAaVuQli_LbSc_3ea0xOHoyHlEUJ&itok=fBYly_cm"],
+["What to Read: Frieze’s Autumn Reading Picks","https://www.frieze.com/article/what-read-autumn-2026","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/best%20books%20to%20read%20this%20autumn%202026.png?VersionId=K4isYaKO1Unartb25FsdFCXC2cwx3N_T&itok=1kxs52Xa"],
+["‘Artist-to-Artist’ at Frieze London 2026","https://www.frieze.com/article/frieze-london-2026-artist-to-artist","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_33.jpg?VersionId=xFYeJBiLlJIuC9mh7E1S7Txg.mzPcCS8&itok=_cGf-YMY"],
+["Queering Modernism: A New Visual History","https://www.frieze.com/article/queering-modernism-new-visual-history","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/ruth-barnhard-moonrise-1962-galerie-albrecht-fm26-queering-modernism_crop.png?VersionId=xnakcP4pQPsw9.Pk6sTcvG8QtNxaD0S7&itok=cootMhoB"],
+["Funds, Prizes and Curatorial Programmes at Frieze London and Masters 2026","https://www.frieze.com/article/frieze-london-frieze-masters-2026-funds-prizes-curator-programmes","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_30.jpg?VersionId=Dv2D_PfRjhKdCJ6X39VDVyoIVxLiR73f&itok=IHYaKncz"],
+["Meet Me in London: Nada Elkalaawy","https://www.frieze.com/article/meet-me-london-nada-elkalaawy","https://cdn.jwplayer.com/v2/media/rRUjgUmn/poster.jpg?width=1280"],
+["Work in Progress: Koushna Navabi","https://www.frieze.com/article/frieze-london-2026-work-in-progress-koushna-navabi","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_16.jpg?VersionId=esk86afFNrt1yST5l393nXYVZjdQRLMA&itok=wbvYC7vw"],
+["Meet Me in London: Ella Fleck","https://www.frieze.com/article/meet-me-london-ella-fleck","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Screenshot%202026-08-07%20at%2010.59.55.png?itok=KQhAVZAI"],
+["How a New Generation is Collecting Historical Art","https://www.frieze.com/article/frieze-masters-2026-gallery-to-gallery-ben-hunter-larkin-erdmann","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Larkin%20Erdmann_3.jpg?VersionId=IN4bZXjQoIdJ_sMm_snmwieZfMSn7T6T&itok=0kvnC4eR"],
+["Gothic Shoes and Divine Lovers – Extraordinary Objects at Frieze Masters","https://www.frieze.com/article/gothic-shoes-and-divine-lovers-extraordinary-objects-frieze-masters-2026","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_15.jpg?itok=iW0MyW-I"],
+["JJJJJerome Ellis’s Music for Opening Time","https://www.frieze.com/article/sasha-frere-jones-jjjjjerome-ellis-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/jjjjjerome-ellis-trade-winds-2024.png?VersionId=198nHcuBO1EoNQoeVrJSL.xs_BsXxQHz&itok=CMtDD1dj"],
+["Lubna Chowdhary and the Embodiment of Ornament","https://www.frieze.com/article/amrita-dhallu-lubna-chowdhary-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/lubna-chowdhary-inland-sea-2026.png?VersionId=f2AbhTm5aNa6_mq7eC6FIBeqxHkF15PO&itok=UYS8teLn"],
+["Bringing the Cosmos Down to Earth","https://www.frieze.com/article/cassie-packard-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/alice-bucknell-small-void-2025.png?VersionId=iv0oRfe2X8wRxt0lIixkhRW7CUZ10edP&itok=LvSEG4-m"],
+["Four Galleries Shaping Seoul","https://www.frieze.com/article/dossier-four-galleries-seoul-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/yellow-pen-club-2026.png?VersionId=GX5dkdGpmR6qtKpAk714uVgmaxI3t4rw&itok=NeT3C4A9"],
+["The Caress of Louis Fratino’s Brush","https://www.frieze.com/article/louis-fratino-andrew-durbin-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/louis-fratino-frioul-2026.png?VersionId=pCQrqsM4p5TJ5kdV5mztmeztVjBScKqU&itok=zw_VlW3E"],
+["Catching a Signal Mid-Transmission: The 2026 Converge 45 Triennial","https://www.frieze.com/article/converge-45-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/trisha-baga-converge-thumb.jpg?VersionId=kTJDccNTZzxoBjX7ughWNBUh1F_rocSh&itok=cQrChnGw"],
+["Georgia Gardner Gray Taps Into the Theatre of Stonehenge","https://www.frieze.com/article/georgia-gardner-gray-stones-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/georgia-gardner-gray-the-stones-2026-m.jpg?VersionId=iGYjQVACdHvqzdetTPqGko0HlZfin_zx&itok=w95RM31W"],
+["‘The Defeated’ Asks What Resistance Might Look Like Today","https://www.frieze.com/article/the-defeated-aesthetics-resistance-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/peter-weiss-the-great-world-theatre-1937.jpg?VersionId=E0YNr8TeroPHGQja_9gWG.Sz9MfqlmhE&itok=I0UIuuW5"],
+["Del LaGrace Volcano Shows a Community to Itself","https://www.frieze.com/article/del-lagrace-volcano-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb%20-%20SYLVIAMAC.DELLA_.EDINCLOTHESLINE%20copy%20%281%29-2_19.jpg?VersionId=X1BAwAzGS35pGioaQ5..bHlmdCHrgpue&itok=xhIfGPzd"],
+["Craft, Climate and Curation: Art:LIVE Reports from Frieze Seoul","https://www.frieze.com/article/craft-climate-and-curated-sections-artlive-reports-refreshed-frieze-seoul","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Screenshot%202026-09-10%20at%2015.14.51_1.png?VersionId=.16I0wE.P9ouHd1KKaKSnFYQWKKECs9P&itok=5afr9AVe"],
+["Risk and Reward: Jaiveer Johal Believes in Madras","https://www.frieze.com/article/risk-and-reward-jaiveer-johal-believes-madras-and-refusing-external-masters","https://static.frieze.com/frieze/files/styles/medium/public/article/main/DSCF8811_RESIZE%20copy_0_11.jpg?VersionId=5BsieIqD_o9uMdxMoOh1Dr54QijjrrO7&itok=DCxCjqy0"],
+["Frieze Abu Dhabi Reveals a Global Line-Up for its Inaugural Edition","https://www.frieze.com/article/frieze-abu-dhabi-reveals-global-line-shaped-region-its-inaugural-edition","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/manarat-al-saadiyat-main-image-5000x2800.jpg?VersionId=UhplWkgvQPv7NrVtPPWSRvMKW0BlmhkV&itok=kjs3Z21V"],
+["Marika Sardar’s Vision for Frieze Masters at Frieze Abu Dhabi 2026","https://www.frieze.com/article/marika-sardars-vision-frieze-masters-frieze-abu-dhabi-2026","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_24.jpg?VersionId=.o7zeojwpiONWM7ih5jPLH3i0iGVU9I2&itok=sDglwV_t"]
+]],
+  hyperallergic: ["Hyperallergic", [
+["Cosmo Whyte Returns to the University of Michigan","https://hyperallergic.com/cosmo-whyte-returns-to-the-university-of-michigan-with-a-powerful-new-exhibition-at-stamps-gallery/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/Whyte_FlagsofConvenience_Photo-transfer-on-chiffon_DETAIL.jpg","2026-09-17"],
+["Visiting the Bayeux Tapestry? Put Your Camera Away","https://hyperallergic.com/visiting-the-bayeux-tapestry-put-your-camera-away/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/GettyImages-2293533363.jpg","2026-09-17"],
+["What Counterpublic Triennial Brings to St. Louis","https://hyperallergic.com/what-counterpublic-triennial-brings-to-st-louis/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/swing.png","2026-09-17"],
+["Five Shows to See in Tribeca Right Now","https://hyperallergic.com/five-shows-to-see-in-tribeca-right-now/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/IMG_9991-1-1.jpg","2026-09-16"],
+["Lawsuit Alleges Multimillion-Dollar Andy Warhol Fraud Scheme","https://hyperallergic.com/lawsuit-alleges-multimillion-dollar-andy-warhol-fraud-scheme/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/GettyImages-2279425216--1-.jpg","2026-09-16"],
+["10 Art Shows to See in Chicago This Fall","https://hyperallergic.com/10-art-shows-to-see-in-chicago-this-fall/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/Love-Streams.jpg","2026-09-16"],
+["Remembering Cat Frazier, Susan Michod, and Joel Snyder","https://hyperallergic.com/remembering-cat-frazier-susan-michod-and-joel-snyder/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/image-35-1.jpg","2026-09-16"],
+["Sandra George’s Portraits of Working-Class Dignity","https://hyperallergic.com/sandra-georges-portraits-of-working-class-dignity/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/Sandra-George--Leith--1979.-Courtesy-Craigmillar-Now----Sandra-George-Estate.jpg","2026-09-16"],
+["Alma Thomas Opens Up Our Crowns","https://hyperallergic.com/alma-thomas-opens-up-our-crowns/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/primary-cover-copy.jpeg","2026-09-16"],
+["FIT Exhibition Explores the Dialogue Between Dolls and Fashion","https://hyperallergic.com/fit-exhibition-explores-the-cultural-dialogue-between-dolls-and-fashion/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/Copy-of-Bri-Foster-Dolls---Simone-Rocha-Doll---Front-Dress.jpg","2026-09-16"],
+["Your Cheat Sheet to NYC’s Fall Art Fairs","https://hyperallergic.com/your-cheat-sheet-to-nycs-fall-art-fairs/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/4.-Lily-Hong-Lei_-7-Train-_2026_curated-by-A---A-copy.jpeg","2026-09-16"],
+["The Counterpublic Triennial Pollinates a Budding St. Louis","https://hyperallergic.com/the-counterpublic-triennial-pollinates-a-budding-st-louis/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/IMG_4457.jpg","2026-09-16"],
+["Elizabeth Holmes, But Make It Art","https://hyperallergic.com/elizabeth-holmes-but-make-it-art/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/IMG_4975.png","2026-09-16"],
+["Staff at Three Major Museums Vote to Strike","https://hyperallergic.com/staff-at-three-major-museums-vote-to-strike/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/elahi_scorpion_w2_3600px_2700px-2.jpeg","2026-09-15"],
+["Met Museum Breaks Ground on New Modern and Contemporary Wing","https://hyperallergic.com/met-museum-breaks-ground-on-new-modern-and-contemporary-wing/","https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/09/IMG_2595.jpeg","2026-09-15"]
+]],
+  anothermag: ["AnOther", [
+["Andrew Durham: Making Marie Antoinette","https://www.anothermag.com/art-photography/17480/sofia-coppola-marie-antoinette-andrew-durham-photographs-book","https://images-prod.anothermag.com/1050/0-209-1179-786/azure/another-prod/470/7/477524.jpg"],
+["Harley Weir on Her New Art Project","https://www.anothermag.com/art-photography/17458/harley-weir-art-project-interview-pregnancy-another-magazine-autumn-winter-2026","https://images-prod.anothermag.com/864/0-198-864-576/azure/another-prod/470/7/477271.jpg"],
+["Rendezvous: Brussels Art Week 2026","https://www.anothermag.com/art-photography/17475/rendezvous-brussels-art-week-2026-what-to-see","https://images-prod.anothermag.com/1050/70-88-2818-1879/azure/another-prod/470/7/477504.jpg"],
+["Christian Louboutin in Conversation with Allen Jones","https://www.anothermag.com/art-photography/17448/another-world-christian-louboutin-in-conversation-with-allen-jones","https://images-prod.anothermag.com/903/0-270-903-602/azure/another-prod/470/7/477039.jpg"],
+["Night by Maurizio Cattelan","https://www.anothermag.com/art-photography/17462/maurizio-cattelan-interview-neue-nationalgalerie-night-berlin-artist","https://images-prod.anothermag.com/900/0-96-1500-1000/azure/another-prod/470/7/477177.jpg"],
+["AnOther World: Henry Svendsen’s Deptford Studio","https://www.anothermag.com/art-photography/17459/henry-svendsen-interview-lovers-hold-va-studio","https://images-prod.anothermag.com/900/202-570-1562-1041/azure/another-prod/470/7/477288.jpg"],
+["Dover Street Market Paris: Clarke and Reilly","https://www.anothermag.com/art-photography/17457/dover-street-market-paris-exhibition-clarke-and-reilly","https://images-prod.anothermag.com/900/0-120-1348-898/azure/another-prod/470/7/477160.jpg"],
+["Alain Levitt: Sorry, Now You Say Sorry","https://www.anothermag.com/art-photography/17456/alain-levitt-sorry-now-you-say-sorry-interview-photobook-superlabo","https://images-prod.anothermag.com/791/0-218-791-527/azure/another-prod/470/7/477052.jpg"],
+["William Klein 100 at HackelBury Fine Art","https://www.anothermag.com/art-photography/17449/william-klein-100-one-hundred-hackelbury-interview","https://images-prod.anothermag.com/900/0-113-1488-992/azure/another-prod/470/7/477021.jpg"],
+["The Dark, Fetishistic World of Bob Carlos Clarke","https://www.anothermag.com/art-photography/17442/revisiting-the-dark-fetishistic-world-of-photographer-bob-carlos-clark","https://images-prod.anothermag.com/900/161-371-2631-1754/azure/another-prod/470/6/476951.jpg"],
+["Jerry Hsu: How About Never","https://www.anothermag.com/art-photography/17440/jerry-hsu-interview-how-about-never-los-angeles-photography-book","https://images-prod.anothermag.com/900/0-336-1179-786/azure/another-prod/470/6/476939.jpg"]
+]]
+};
+
+/* ===========================================================
+   NO FEED — open these yourself
+   =========================================================== */
+const RAIL = [
+  ["Bidoun","Middle East, art and dissent","https://www.bidoun.org"],
+  ["BOMB","Artist-to-artist interviews since 1981","https://bombmagazine.org"],
+  ["Dazed","Art & photography desk","https://www.dazeddigital.com/art-photography"],
+  ["e-flux","Announcements and criticism","https://www.e-flux.com"],
+  ["Contemporary Art Daily","Install shots, near-daily","https://contemporaryartdaily.com"],
+  ["Border Crossings","Canadian, long-form interviews","https://bordercrossingsmag.com"],
+  ["Artforum","Reviews and news","https://www.artforum.com"],
+  ["ARTnews","Trade news and market","https://www.artnews.com"],
+  ["Juxtapoz","Lowbrow, street, counterculture","https://www.juxtapoz.com"],
+  ["Dezeen","Design and architecture","https://www.dezeen.com"],
+  ["UbuWeb","Avant-garde film, sound, text","https://www.ubuweb.com"],
+  ["Printed Matter","Artists' books and zines","https://www.printedmatter.org"],
+  ["Magnum Photos","Archive + periodic print sales","https://www.magnumphotos.com"],
+  ["Avant Arte","Timed editions, big names","https://avantarte.com"],
+  ["New Art Editions","What's selling, where","https://www.newarteditions.com"],
+  ["Metalabel","Artist-run drops","https://www.metalabel.com/catalog?category=art"],
+  ["National Gallery of Art","Open access collection","https://www.nga.gov"],
+  ["Muzeum Sztuki (MSL)","Łódź, avant-garde holdings","https://msl.org.pl"],
+  ["ShowStudio","Fashion film and print shop","https://shop.showstudio.com"],
+  ["Soundwalk Collective","Discography — Patti Smith collaborations","https://soundwalkcollective.com/discography"],
+  ["Art Monthly","UK criticism","https://www.artmonthly.co.uk"],
+  ["Afterall","Research-led, one artist at a time","https://www.afterall.org"],
+  ["Cabinet","Oblique, essayistic quarterly","https://www.cabinetmagazine.org"],
+  ["The Art Section","Small-press criticism","https://www.theartsection.com"],
+  ["Art in America","Long reviews","https://www.artnews.com/c/art-in-america/"]
+];
+
+/* =========================================================== */
+const $ = s => document.querySelector(s);
+const PACES = [4,7,12,20,0];          // 0 = off
+const LS = "carousel.v1";
+
+let ITEMS = [], QUEUE = [], idx = 0;
+let OFF = new Set(), order = "shuffle";
+let pace = 7, running = true, elapsed = 0, last = 0;
+let saved = [];
+let slots = [], front = 0, booted = false;
+
+/* ---------- storage ---------- */
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(LS) || "{}");
+    saved = Array.isArray(s.saved) ? s.saved : [];
+    if (typeof s.pace === "number" && PACES.includes(s.pace)) pace = s.pace;
+    if (s.order === "new" || s.order === "shuffle") order = s.order;
+    if (Array.isArray(s.off)) OFF = new Set(s.off);
+  }catch(e){}
+}
+function save(){
+  try{ localStorage.setItem(LS, JSON.stringify({saved, pace, order, off:[...OFF]})); }catch(e){}
+}
+
+/* ---------- text ---------- */
+const clean = s => (s||"").replace(/<[^>]*>/g,"")
+  .replace(/&#8217;|&#039;|&rsquo;|&apos;/g,"’").replace(/&#8216;|&lsquo;/g,"‘")
+  .replace(/&amp;/g,"&").replace(/&#8220;|&#8221;|&quot;|&ldquo;|&rdquo;/g,'"')
+  .replace(/&#8211;|&ndash;/g,"–").replace(/&#8212;|&mdash;/g,"—")
+  .replace(/&nbsp;/g," ").replace(/&#\d+;|&\w+;/g,"").replace(/\s+/g," ").trim();
+
+const MONTH = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function niceDate(d){
+  if(!d) return "";
+  const p = d.split("-"); if(p.length<3) return d;
+  return p[2].replace(/^0/,"") + " " + (MONTH[+p[1]-1]||"") + " " + p[0];
+}
+
+/* ---------- data ---------- */
+function seedSnapshot(){
+  for (const [key,[label,rows]] of Object.entries(BAKED))
+    rows.forEach(r => push({src:key, label, t:clean(r[0]), u:r[1], i:r[2], d:r[3]||"", live:false}));
+}
+const seenUrl = new Set();
+function push(it){
+  if(!it.u || !it.i || seenUrl.has(it.u)) return;
+  seenUrl.add(it.u); ITEMS.push(it);
+}
+
+/* pick the biggest sensible rendition — this is a full-screen viewer */
+function bestImage(media){
+  if(!media) return "";
+  const sz = (media.media_details && media.media_details.sizes) || {};
+  const want = ["1536x1536","large","2048x2048","full","medium_large","teaser-xxl","medium"];
+  for (const k of want) if (sz[k] && sz[k].source_url) return sz[k].source_url;
+  const any = Object.values(sz).sort((a,b)=>(b.width||0)-(a.width||0))[0];
+  return (any && any.source_url) || media.source_url || "";
+}
+
+async function loadLive([key,label,base,path]){
+  try{
+    const c = new AbortController(); const kill = setTimeout(()=>c.abort(), 18000);
+    const r = await fetch(base + path + "?per_page=30&_embed=wp:featuredmedia", {signal:c.signal});
+    clearTimeout(kill);
+    const j = await r.json();
+    if(!Array.isArray(j)) throw new Error("shape");
+    let n = 0;
+    j.forEach(p=>{
+      const m = p._embedded && p._embedded["wp:featuredmedia"] && p._embedded["wp:featuredmedia"][0];
+      const i = bestImage(m);
+      if(!i || !p.link) return;
+      let u = p.link; if (u.startsWith("/")) u = base + u;
+      push({src:key, label, t:clean(p.title && p.title.rendered), u, i,
+            d:(p.date||"").slice(0,10), live:true});
+      n++;
+    });
+    return {key,label,ok:n>0,n};
+  }catch(e){ return {key,label,ok:false,n:0}; }
+}
+
+/* ---------- queue ---------- */
+function shuffleArr(a){ a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* round-robin across sources so two neighbours are never from the same magazine */
+function weave(list){
+  const by = new Map();
+  list.forEach(x=>{ if(!by.has(x.src)) by.set(x.src, []); by.get(x.src).push(x); });
+  const lanes = shuffleArr([...by.keys()]).map(k=>shuffleArr(by.get(k)));
+  const out = [];
+  for(let n=0; out.length < list.length; n++){
+    let moved = false;
+    for(const lane of lanes){ if(lane.length){ out.push(lane.pop()); moved = true; } }
+    if(!moved) break;
+  }
+  return out;
+}
+
+function rebuild(keepUrl){
+  const live = ITEMS.filter(x => !OFF.has(x.src) && !x.dead);
+  QUEUE = order === "shuffle"
+    ? weave(live)
+    : [...live].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  if (keepUrl){
+    const at = QUEUE.findIndex(x=>x.u===keepUrl);
+    idx = at >= 0 ? at : 0;
+  } else idx = 0;
+  paintCounter();
+}
+
+/* ---------- stage ---------- */
+function makeSlot(){
+  const d = document.createElement("div");
+  d.className = "slot";
+  d.innerHTML = '<img class="bg" alt=""><div class="veil"></div><div class="plate"><img class="shot" alt=""></div>';
+  $("#stage").insertBefore(d, $("#shotlink"));
+  return d;
+}
+
+const cache = new Map();
+function preload(url){
+  if(!url || cache.has(url)) return cache.get(url);
+  const p = new Promise(res=>{
+    const im = new Image();
+    im.onload = () => res(true);
+    im.onerror = () => res(false);
+    im.decoding = "async";
+    im.src = url;
+  });
+  cache.set(url, p);
+  return p;
+}
+function warm(){
+  for(let k=1;k<=3;k++){ const it = QUEUE[(idx+k)%QUEUE.length]; if(it) preload(it.i); }
+}
+
+let showToken = 0;
+async function show(){
+  if(!QUEUE.length) return;
+  const token = ++showToken;
+  let tries = 0, it = QUEUE[idx];
+  /* skip pictures that won't load, rather than showing a hole */
+  while (tries < 12){
+    it = QUEUE[idx];
+    if(!it) return;
+    const ok = await preload(it.i);
+    if (token !== showToken) return;
+    if (ok) break;
+    it.dead = true;
+    QUEUE.splice(idx,1);
+    if (idx >= QUEUE.length) idx = 0;
+    tries++;
+    if(!QUEUE.length) return;
+  }
+  if (token !== showToken) return;
+
+  const back = slots[1-front];
+  back.querySelector(".bg").src = it.i;
+  back.querySelector(".shot").src = it.i;
+  back.querySelector(".shot").alt = it.t;
+  slots[front].classList.remove("on");
+  back.classList.add("on");
+  front = 1 - front;
+
+  $("#src").textContent = it.label;
+  $("#pip").className = "pip" + (it.live ? "" : " snap");
+  $("#when").textContent = it.d ? " · " + niceDate(it.d) : "";
+  $("#hed").textContent = it.t || "Untitled";
+  $("#hed").href = it.u;
+  $("#read").href = it.u;
+  $("#shotlink").href = it.u;
+  paintCounter(); paintSaveBtn();
+  elapsed = 0;
+  warm();
+
+  if(!booted){ booted = true; $("#boot").remove(); }
+}
+
+function paintCounter(){
+  const n = QUEUE.length;
+  $("#counter").textContent = String(n ? idx+1 : 0).padStart(3,"0") + " / " + String(n).padStart(3,"0");
+}
+
+function go(step){
+  if(!QUEUE.length) return;
+  idx = (idx + step + QUEUE.length) % QUEUE.length;
+  show();
+}
+
+/* ---------- clock ---------- */
+function tick(ts){
+  if (last && running && pace > 0 && booted){
+    elapsed += (ts - last) / 1000;
+    if (elapsed >= pace){ elapsed = 0; go(1); }
+  }
+  last = ts;
+  const frac = (running && pace > 0) ? Math.min(elapsed / pace, 1) : 0;
+  $("#progbar").style.transform = "scaleX(" + frac + ")";
+  requestAnimationFrame(tick);
+}
+
+function setRunning(on, why){
+  running = on;
+  $("#playlabel").textContent = on ? "Pause" : "Play";
+  $("#t-play").classList.toggle("saved", !on);
+  $("#playicon").innerHTML = on
+    ? '<rect x="7" y="5" width="3.4" height="14"/><rect x="13.6" y="5" width="3.4" height="14"/>'
+    : '<path d="M7 4.6l12 7.4-12 7.4z"/>';
+  if (why) toast(why);
+}
+
+let toastT;
+function toast(msg){
+  const el = $("#toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(()=>el.classList.remove("show"), 2200);
+}
+
+/* ---------- saved ---------- */
+function isSaved(u){ return saved.some(s=>s.u===u); }
+function paintSaveBtn(){
+  const it = QUEUE[idx]; if(!it) return;
+  const on = isSaved(it.u);
+  $("#t-save").classList.toggle("saved", on);
+  $("#savelabel").textContent = on ? "Saved" : "Save";
+}
+function toggleSave(){
+  const it = QUEUE[idx]; if(!it) return;
+  if (isSaved(it.u)){ saved = saved.filter(s=>s.u!==it.u); toast("Removed from saved"); }
+  else { saved.unshift({t:it.t,u:it.u,i:it.i,label:it.label}); toast("Saved · " + saved.length + " waiting"); }
+  save(); paintSaveBtn(); paintSaved();
+}
+function paintSaved(){
+  const el = $("#savelist");
+  $("#savecount").textContent = saved.length ? String(saved.length).padStart(2,"0") : "";
+  el.innerHTML = "";
+  if(!saved.length){
+    const p = document.createElement("p"); p.className = "note";
+    p.textContent = "Nothing yet. Press S on a picture you want to come back to.";
+    el.appendChild(p); return;
+  }
+  saved.forEach(s=>{
+    const row = document.createElement("div"); row.className = "sv";
+    const im = document.createElement("img"); im.src = s.i; im.alt = ""; im.loading = "lazy";
+    const a = document.createElement("a"); a.className = "t"; a.href = s.u; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = s.t;
+    const sm = document.createElement("small"); sm.textContent = s.label; a.appendChild(sm);
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "✕";
+    x.setAttribute("aria-label","Remove " + s.t);
+    x.onclick = () => { saved = saved.filter(v=>v.u!==s.u); save(); paintSaved(); paintSaveBtn(); };
+    row.append(im, a, x); el.appendChild(row);
+  });
+}
+
+/* ---------- drawer ---------- */
+function paintSources(report){
+  const el = $("#sources"); el.innerHTML = "";
+  const keys = [...new Set(ITEMS.map(x=>x.src))];
+  keys.forEach(k=>{
+    const it = ITEMS.find(x=>x.src===k);
+    const n = ITEMS.filter(x=>x.src===k).length;
+    const b = document.createElement("button");
+    b.className = "pill";
+    b.setAttribute("aria-pressed", OFF.has(k) ? "false" : "true");
+    b.innerHTML = '<span class="pip ' + (it.live ? "live" : "snap") + '"></span>';
+    b.append(document.createTextNode(it.label + " "));
+    const c = document.createElement("b"); c.textContent = n; b.appendChild(c);
+    b.onclick = () => {
+      OFF.has(k) ? OFF.delete(k) : OFF.add(k);
+      b.setAttribute("aria-pressed", OFF.has(k) ? "false" : "true");
+      const cur = QUEUE[idx];
+      rebuild(cur && !OFF.has(cur.src) ? cur.u : null);
+      save(); if(!QUEUE.length) toast("Every source is off"); else show();
+    };
+    el.appendChild(b);
+  });
+  if (report){
+    const dead = report.filter(r=>!r.ok).map(r=>r.label);
+    const liveN = report.filter(r=>r.ok).length;
+    $("#feednote").textContent =
+      "Green = fetched live just now (" + liveN + " magazines). Amber = a snapshot taken 17 Sep 2026; ask Claude to refresh it."
+      + (dead.length ? " Couldn't reach: " + dead.join(", ") + "." : "");
+  }
+}
+function paintRail(){
+  const el = $("#rail");
+  RAIL.forEach(([name,note,url])=>{
+    const a = document.createElement("a"); a.className = "rl"; a.href = url; a.target = "_blank"; a.rel = "noopener";
+    const b = document.createElement("b"); b.textContent = name;
+    const i = document.createElement("i"); i.textContent = note;
+    a.append(b,i); el.appendChild(a);
+  });
+}
+function openDrawer(on){
+  $("#drawerwrap").hidden = !on;
+  if (on){ setRunning(false); $("#closedrawer").focus(); }
+}
+
+/* ---------- calm mode ---------- */
+let calmT, touched = false;
+function stir(){
+  touched = true;
+  document.body.classList.remove("calm");
+  clearTimeout(calmT);
+  calmT = setTimeout(()=>{ if(!$("#drawerwrap").hidden) return; document.body.classList.add("calm"); }, 3500);
+}
+
+/* ---------- wiring ---------- */
+$("#next").onclick = e => { e.preventDefault(); elapsed = 0; go(1); };
+$("#prev").onclick = e => { e.preventDefault(); elapsed = 0; go(-1); };
+$("#t-play").onclick = () => setRunning(!running);
+$("#t-save").onclick = toggleSave;
+$("#t-menu").onclick = () => openDrawer(true);
+$("#closedrawer").onclick = () => openDrawer(false);
+$("#scrim").onclick = () => openDrawer(false);
+$("#p-all").onclick = () => { const c = QUEUE[idx]; OFF.clear(); rebuild(c && c.u); save(); paintSources(); show(); };
+$("#p-none").onclick = () => { ITEMS.forEach(x=>OFF.add(x.src)); rebuild(); save(); paintSources(); toast("Every source is off"); };
+$("#p-order").onclick = e => {
+  order = order === "shuffle" ? "new" : "shuffle";
+  e.currentTarget.textContent = "Order: " + (order === "shuffle" ? "shuffled" : "newest first");
+  const c = QUEUE[idx]; rebuild(c && c.u); save(); show();
+};
+$("#t-pace").onclick = e => {
+  pace = PACES[(PACES.indexOf(pace) + 1) % PACES.length];
+  e.currentTarget.textContent = pace ? pace + "s" : "Hold";
+  elapsed = 0; save();
+  toast(pace ? "A new picture every " + pace + " seconds" : "Holding on this picture");
+};
+
+/* opening an article should not leave the tray spinning behind your back */
+["#shotlink","#hed","#read"].forEach(sel => $(sel).addEventListener("click", () => setRunning(false)));
+
+document.addEventListener("keydown", e=>{
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!$("#drawerwrap").hidden && e.key !== "Escape") return;
+  const k = e.key.toLowerCase();
+  if (e.key === "ArrowRight"){ e.preventDefault(); elapsed=0; go(1); }
+  else if (e.key === "ArrowLeft"){ e.preventDefault(); elapsed=0; go(-1); }
+  else if (e.key === " "){ e.preventDefault(); setRunning(!running); }
+  else if (e.key === "Enter"){ const it = QUEUE[idx]; if(it){ setRunning(false); window.open(it.u,"_blank","noopener"); } }
+  else if (k === "s"){ toggleSave(); }
+  else if (k === "t"){ document.body.classList.toggle("notext"); }
+  else if (k === "f"){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }
+  else if (e.key === "Escape"){ if(!$("#drawerwrap").hidden) openDrawer(false); }
+  stir();
+});
+
+/* swipe */
+let tx=0, ty=0, tt=0;
+addEventListener("touchstart", e=>{ const t=e.changedTouches[0]; tx=t.clientX; ty=t.clientY; tt=Date.now(); stir(); }, {passive:true});
+addEventListener("touchend", e=>{
+  const t = e.changedTouches[0], dx = t.clientX-tx, dy = t.clientY-ty;
+  if (Date.now()-tt < 700 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)*1.4){
+    elapsed = 0; go(dx < 0 ? 1 : -1);
+  }
+}, {passive:true});
+
+addEventListener("mousemove", stir);
+addEventListener("pointerdown", stir);
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) last = 0; });
+
+/* ---------- boot ---------- */
+load();
+$("#t-pace").textContent = pace ? pace + "s" : "Hold";
+$("#p-order").textContent = "Order: " + (order === "shuffle" ? "shuffled" : "newest first");
+slots = [makeSlot(), makeSlot()];
+seedSnapshot();
+paintRail(); paintSaved(); paintSources(null);
+rebuild(); show();
+requestAnimationFrame(tick);
+
+/* live feeds fill in behind the snapshot, without moving what you're looking at */
+$("#bootnote").textContent = "Pulling " + LIVE.length + " magazines…";
+Promise.all(LIVE.map(loadLive)).then(report=>{
+  const cur = QUEUE[idx];
+  rebuild(cur && cur.u);
+  paintSources(report);
+  const n = report.reduce((a,r)=>a+r.n,0);
+  if (n) toast(n + " fresh pictures joined the tray");
+  warm();
+});
+</script>
+</body>
+</html>
