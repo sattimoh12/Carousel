@@ -294,7 +294,7 @@ body.calm{cursor:none}
 <script>
 /* ===========================================================
    LIVE — open JSON feeds, fetched on load.
-   [key, label, base, path]
+   [key, label, base, path, kind?]   kind: "wp" (default) | "shopify"
    =========================================================== */
 const LIVE = [
   ["colossal",  "Colossal",        "https://www.thisiscolossal.com", "/wp-json/wp/v2/posts"],
@@ -307,7 +307,8 @@ const LIVE = [
   ["apollo",    "Apollo",          "https://www.apollo-magazine.com","/wp-json/wp/v2/posts"],
   ["aesthetica","Aesthetica",      "https://aestheticamagazine.com", "/wp-json/wp/v2/posts"],
   ["hifructose","Hi-Fructose",     "https://hifructose.com",         "/wp-json/wp/v2/posts"],
-  ["aperture",  "Aperture",        "https://aperture.org",           "/wp-json/wp/v2/posts"]
+  ["aperture",  "Aperture",        "https://aperture.org",           "/wp-json/wp/v2/posts"],
+  ["saintheron","Saint Heron Library","https://library.saintheron.com","/products.json", "shopify"]
 ];
 
 /* ===========================================================
@@ -463,7 +464,30 @@ function bestImage(media){
   return (any && any.source_url) || media.source_url || "";
 }
 
-async function loadLive([key,label,base,path]){
+async function loadShopify(key,label,base,path){
+  const c = new AbortController(); const kill = setTimeout(()=>c.abort(), 18000);
+  const r = await fetch(base + path + "?limit=250", {signal:c.signal});
+  clearTimeout(kill);
+  const j = await r.json();
+  if(!j || !Array.isArray(j.products)) throw new Error("shape");
+  const seenTitle = new Set(); let n = 0;
+  j.products.forEach(p=>{
+    const img = p.images && p.images[0] && p.images[0].src;
+    const t = clean(p.title);
+    if(!img || !p.handle || seenTitle.has(t)) return;   // one card per book, not per copy
+    seenTitle.add(t);
+    const i = img + (img.includes("?") ? "&" : "?") + "width=1600";
+    push({src:key, label, t, u: base + "/products/" + p.handle, i,
+          d:(p.published_at||"").slice(0,10), live:true});
+    n++;
+  });
+  return {key,label,ok:n>0,n};
+}
+async function loadLive([key,label,base,path,kind]){
+  if(kind === "shopify"){
+    try{ return await loadShopify(key,label,base,path); }
+    catch(e){ return {key,label,ok:false,n:0}; }
+  }
   try{
     const c = new AbortController(); const kill = setTimeout(()=>c.abort(), 18000);
     const r = await fetch(base + path + "?per_page=30&_embed=wp:featuredmedia", {signal:c.signal});
