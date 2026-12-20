@@ -96,6 +96,9 @@ a{color:inherit;text-decoration:none}
 .tool[aria-pressed="true"]{color:var(--room);background:var(--bone);border-color:var(--bone)}
 .tool.saved{color:var(--lamp);border-color:rgba(240,169,59,.5)}
 .tool svg{width:13px;height:13px}
+.tool.busy{pointer-events:none;opacity:.7}
+.tool.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- caption ---------- */
 .cap{position:fixed;left:0;right:0;bottom:0;z-index:12;
@@ -228,6 +231,10 @@ body.calm{cursor:none}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20s-7-4.6-7-9.4A4 4 0 0 1 12 8a4 4 0 0 1 7-2.6c0 4.8-7 14.6-7 14.6z"/></svg>
     <span id="savelabel">Save</span>
   </button>
+  <button class="tool" id="t-refresh" aria-label="Refresh every site">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>
+    <span>Refresh</span>
+  </button>
   <button class="tool" id="t-menu">Sources</button>
 </div>
 
@@ -312,66 +319,12 @@ const LIVE = [
 ];
 
 /* ===========================================================
-   SNAPSHOT — these refuse outside reading. Hyperallergic + AnOther captured 1 Nov 2026; Frieze 17 Sep 2026.
+   SNAPSHOT — sites that won't let a browser read them directly.
+   Lives in snapshot.json. A GitHub Action refreshes Hyperallergic
+   and AnOther there every day; Frieze refuses automated requests,
+   so its rows only change when captured by hand.
    =========================================================== */
-const BAKED = {
-  frieze: ["Frieze", [
-["The Breadth of Asia’s Art Market Takes Centre Stage at Frieze Seoul 2026","https://www.frieze.com/article/frieze-seoul-2026-asia-art-market-sales-prizes-acquisitions","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Frieze_Seoul_2026.jpg?VersionId=cAJ86sqqJ_tH6y3P_XLLwhF4Vg2SPGMp&itok=KYGrl_7B"],
-["The Moths in Minne Kersten’s Attic","https://www.frieze.com/article/minne-kersten-room-temperature-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/minne-kersten-room-temperature-thumb-2026.jpg?VersionId=sK89oAaVuQli_LbSc_3ea0xOHoyHlEUJ&itok=fBYly_cm"],
-["What to Read: Frieze’s Autumn Reading Picks","https://www.frieze.com/article/what-read-autumn-2026","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/best%20books%20to%20read%20this%20autumn%202026.png?VersionId=K4isYaKO1Unartb25FsdFCXC2cwx3N_T&itok=1kxs52Xa"],
-["‘Artist-to-Artist’ at Frieze London 2026","https://www.frieze.com/article/frieze-london-2026-artist-to-artist","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_33.jpg?VersionId=xFYeJBiLlJIuC9mh7E1S7Txg.mzPcCS8&itok=_cGf-YMY"],
-["Queering Modernism: A New Visual History","https://www.frieze.com/article/queering-modernism-new-visual-history","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/ruth-barnhard-moonrise-1962-galerie-albrecht-fm26-queering-modernism_crop.png?VersionId=xnakcP4pQPsw9.Pk6sTcvG8QtNxaD0S7&itok=cootMhoB"],
-["Funds, Prizes and Curatorial Programmes at Frieze London and Masters 2026","https://www.frieze.com/article/frieze-london-frieze-masters-2026-funds-prizes-curator-programmes","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_30.jpg?VersionId=Dv2D_PfRjhKdCJ6X39VDVyoIVxLiR73f&itok=IHYaKncz"],
-["Meet Me in London: Nada Elkalaawy","https://www.frieze.com/article/meet-me-london-nada-elkalaawy","https://cdn.jwplayer.com/v2/media/rRUjgUmn/poster.jpg?width=1280"],
-["Work in Progress: Koushna Navabi","https://www.frieze.com/article/frieze-london-2026-work-in-progress-koushna-navabi","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_16.jpg?VersionId=esk86afFNrt1yST5l393nXYVZjdQRLMA&itok=wbvYC7vw"],
-["Meet Me in London: Ella Fleck","https://www.frieze.com/article/meet-me-london-ella-fleck","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Screenshot%202026-08-07%20at%2010.59.55.png?itok=KQhAVZAI"],
-["How a New Generation is Collecting Historical Art","https://www.frieze.com/article/frieze-masters-2026-gallery-to-gallery-ben-hunter-larkin-erdmann","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Larkin%20Erdmann_3.jpg?VersionId=IN4bZXjQoIdJ_sMm_snmwieZfMSn7T6T&itok=0kvnC4eR"],
-["Gothic Shoes and Divine Lovers – Extraordinary Objects at Frieze Masters","https://www.frieze.com/article/gothic-shoes-and-divine-lovers-extraordinary-objects-frieze-masters-2026","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_15.jpg?itok=iW0MyW-I"],
-["JJJJJerome Ellis’s Music for Opening Time","https://www.frieze.com/article/sasha-frere-jones-jjjjjerome-ellis-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/jjjjjerome-ellis-trade-winds-2024.png?VersionId=198nHcuBO1EoNQoeVrJSL.xs_BsXxQHz&itok=CMtDD1dj"],
-["Lubna Chowdhary and the Embodiment of Ornament","https://www.frieze.com/article/amrita-dhallu-lubna-chowdhary-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/lubna-chowdhary-inland-sea-2026.png?VersionId=f2AbhTm5aNa6_mq7eC6FIBeqxHkF15PO&itok=UYS8teLn"],
-["Bringing the Cosmos Down to Earth","https://www.frieze.com/article/cassie-packard-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/alice-bucknell-small-void-2025.png?VersionId=iv0oRfe2X8wRxt0lIixkhRW7CUZ10edP&itok=LvSEG4-m"],
-["Four Galleries Shaping Seoul","https://www.frieze.com/article/dossier-four-galleries-seoul-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/yellow-pen-club-2026.png?VersionId=GX5dkdGpmR6qtKpAk714uVgmaxI3t4rw&itok=NeT3C4A9"],
-["The Caress of Louis Fratino’s Brush","https://www.frieze.com/article/louis-fratino-andrew-durbin-261","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/louis-fratino-frioul-2026.png?VersionId=pCQrqsM4p5TJ5kdV5mztmeztVjBScKqU&itok=zw_VlW3E"],
-["Catching a Signal Mid-Transmission: The 2026 Converge 45 Triennial","https://www.frieze.com/article/converge-45-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/trisha-baga-converge-thumb.jpg?VersionId=kTJDccNTZzxoBjX7ughWNBUh1F_rocSh&itok=cQrChnGw"],
-["Georgia Gardner Gray Taps Into the Theatre of Stonehenge","https://www.frieze.com/article/georgia-gardner-gray-stones-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/georgia-gardner-gray-the-stones-2026-m.jpg?VersionId=iGYjQVACdHvqzdetTPqGko0HlZfin_zx&itok=w95RM31W"],
-["‘The Defeated’ Asks What Resistance Might Look Like Today","https://www.frieze.com/article/the-defeated-aesthetics-resistance-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/peter-weiss-the-great-world-theatre-1937.jpg?VersionId=E0YNr8TeroPHGQja_9gWG.Sz9MfqlmhE&itok=I0UIuuW5"],
-["Del LaGrace Volcano Shows a Community to Itself","https://www.frieze.com/article/del-lagrace-volcano-2026-review","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb%20-%20SYLVIAMAC.DELLA_.EDINCLOTHESLINE%20copy%20%281%29-2_19.jpg?VersionId=X1BAwAzGS35pGioaQ5..bHlmdCHrgpue&itok=xhIfGPzd"],
-["Craft, Climate and Curation: Art:LIVE Reports from Frieze Seoul","https://www.frieze.com/article/craft-climate-and-curated-sections-artlive-reports-refreshed-frieze-seoul","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/Screenshot%202026-09-10%20at%2015.14.51_1.png?VersionId=.16I0wE.P9ouHd1KKaKSnFYQWKKECs9P&itok=5afr9AVe"],
-["Risk and Reward: Jaiveer Johal Believes in Madras","https://www.frieze.com/article/risk-and-reward-jaiveer-johal-believes-madras-and-refusing-external-masters","https://static.frieze.com/frieze/files/styles/medium/public/article/main/DSCF8811_RESIZE%20copy_0_11.jpg?VersionId=5BsieIqD_o9uMdxMoOh1Dr54QijjrrO7&itok=DCxCjqy0"],
-["Frieze Abu Dhabi Reveals a Global Line-Up for its Inaugural Edition","https://www.frieze.com/article/frieze-abu-dhabi-reveals-global-line-shaped-region-its-inaugural-edition","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/manarat-al-saadiyat-main-image-5000x2800.jpg?VersionId=UhplWkgvQPv7NrVtPPWSRvMKW0BlmhkV&itok=kjs3Z21V"],
-["Marika Sardar’s Vision for Frieze Masters at Frieze Abu Dhabi 2026","https://www.frieze.com/article/marika-sardars-vision-frieze-masters-frieze-abu-dhabi-2026","https://static.frieze.com/frieze/files/styles/medium/public/article/thumbnail/thumb_24.jpg?VersionId=.o7zeojwpiONWM7ih5jPLH3i0iGVU9I2&itok=sDglwV_t"]
-]],
-  hyperallergic: ["Hyperallergic", [
-["To Live Is to Believe", "https://hyperallergic.com/to-live-is-to-believe/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/IMG_6025.JPG", "2026-10-31"],
-["The Greatest Art Costumes From Hyperallergic's Halloween Party", "https://hyperallergic.com/the-greatest-art-costumes-from-hyperallergics-halloween-party-2026/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/IMG_1696.jpg", "2026-10-30"],
-["10 Years Later, Magenta Plains Is Still Embracing the Unexpected", "https://hyperallergic.com/10-years-later-magenta-plains-is-still-embracing-the-unexpected/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/Don_Stahl_MAGENTA-PLAINS-003.jpg", "2026-10-30"],
-["MoMA, Centre Pompidou, and M+ Announce Novel Collection Alliance", "https://hyperallergic.com/moma-centre-pompidou-and-m-announce-novel-collection-alliance/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/1_Joint-Portrait-3.jpg", "2026-10-30"],
-["Pipo Nguyen-duy, Beloved Photography Professor, Murdered at 64", "https://hyperallergic.com/pipo-nguyen-duy-beloved-photography-professor-murdered-at-64/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/RS93607_PipoNguyen-duy-007_lpr.jpg", "2026-10-30"],
-["In South Carolina, Artistic Freedom Is on the Ballot This November", "https://hyperallergic.com/in-south-carolina-artistic-freedom-is-on-the-ballot-this-november/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/GettyImages-2208165797-1.jpg", "2026-10-30"],
-["Surprise! US Pavilion Needs More Cash to Ship Works Home", "https://hyperallergic.com/surprise-us-pavilion-needs-more-cash-to-ship-works-home/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/us-pavilion1.jpg", "2026-10-30"],
-["A View From the Easel: Anna Pajak", "https://hyperallergic.com/a-view-from-the-easel-anna-pajak/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/anna-pajak-outside.jpeg", "2026-10-30"],
-["Otis College of Art and Design in LA Offers a Two-Year MFA Fine Arts Degree Program", "https://hyperallergic.com/otis-college-of-art-and-design-in-la-offers-a-two-year-mfa-degree-program/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/OtisCollegeMFAFineArts.jpeg", "2026-10-30"],
-["Are Black Cats Modernity’s Icons?", "https://hyperallergic.com/are-black-cats-modernitys-icons/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/GettyImages-1450429873.jpg", "2026-10-30"],
-["Documenta 16 Names Four New Curatorial Team Members", "https://hyperallergic.com/documenta-16-names-four-new-curatorial-team-members/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/documenta.jpg", "2026-10-29"],
-["How Édouard Manet's Black Cat Became a Symbol of Modernity", "https://hyperallergic.com/how-edouard-manets-black-cat-became-a-symbol-of-modernity/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/GettyImages-584663406.jpg", "2026-10-29"],
-["This Year's Gay Halloween Celebrates Women's Rights and Wrongs", "https://hyperallergic.com/this-years-gay-halloween-celebrates-womens-rights-and-wrongs/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/Screenshot-2026-10-29-at-3.51.35---PM.jpg", "2026-10-29"],
-["Why Do Horror Films Have Such a Hold on Our Imaginations?", "https://hyperallergic.com/why-do-horror-films-have-such-a-hold-on-our-imaginations/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/horro2.jpg", "2026-10-29"],
-["Hell Takes the Form of State Repression in 1971’s “The Devils”", "https://hyperallergic.com/hell-takes-the-form-of-state-repression-in-1971s-the-devils/", "https://storage.ghost.io/c/51/f8/51f871d8-b6be-4a73-b958-0ca4fff0110a/content/images/2026/10/GettyImages-2278301183.jpg", "2026-10-29"]
-]],
-  anothermag: ["AnOther", [
-["Meet the Witches in Harley Weir and Dilara Fındıkoğlu’s New Zine", "https://www.anothermag.com/art-photography/17616/harley-weir-dilara-findikoglu-reclaiming-the-witch-zine-idea-books-romania", "https://images-prod.anothermag.com/1050/0-0-3000-2000/azure/another-prod/470/9/479969.jpeg", "2026-10-30"],
-["Highlights from Art Basel Paris", "https://www.anothermag.com/art-photography/17603/highlights-from-art-basel-paris-2026", "https://images-prod.anothermag.com/1050/311-250-1496-997/azure/another-prod/470/9/479860.jpg", "2026-10-26"],
-["Alice Diop on Her “Very Risky Endeavour” for Miu Miu", "https://www.anothermag.com/art-photography/17584/alice-diop-miu-miu-geste-de-consolation-art-basel-paris", "https://images-prod.anothermag.com/1050/0-210-2097-1398/azure/another-prod/470/9/479812.jpg", "2026-10-21"],
-["In Celebration of Cindy Sherman", "https://www.anothermag.com/art-photography/17582/cindy-sherman-fabric-matrons-hauser-wirth-sofia-coppola-hans-ulrich-obrist", "https://images-prod.anothermag.com/1050/0-42-934-622/azure/another-prod/470/9/479795.jpg", "2026-10-21"],
-["Frieze 2026: A Shopping List", "https://www.anothermag.com/art-photography/17576/frieze-2026-a-shopping-list", "https://images-prod.anothermag.com/1050/45-259-392-261/azure/another-prod/470/9/479769.jpeg", "2026-10-17"],
-["Willem de Kooning’s Fierce, Fractured Muses", "https://www.anothermag.com/art-photography/17573/willem-de-kooning-at-work-rijksmuseum-amsterdam", "https://images-prod.anothermag.com/1050/0-52-1118-745/azure/another-prod/470/9/479728.jpg", "2026-10-16"],
-["Blue Women: Beauty Advertisements Faded by Time", "https://www.anothermag.com/art-photography/17571/blue-women-brea-saunders-tbw-books-photography-beauty-portraits-posters", "https://images-prod.anothermag.com/1050/0-0-3000-2000/azure/another-prod/470/9/479700.jpeg", "2026-10-16"],
-["A Queer Art-Historical Treasure Hunt at Frieze Masters", "https://www.anothermag.com/art-photography/17570/queer-modernism-frieze-masters-five-artists-to-see", "https://images-prod.anothermag.com/1050/0-225-1299-866/azure/another-prod/470/9/479723.jpg", "2026-10-15"],
-["Cato on Returning to Raymond Carver’s Writing", "https://www.anothermag.com/art-photography/17524/cato-artist-raymond-carver-another-thing-i-wanted-to-tell-you", "https://images-prod.anothermag.com/1050/270-290-826-550/azure/another-prod/470/8/478435.jpg", "2026-10-14"],
-["William Eggleston: More Southern, More Weird", "https://www.anothermag.com/art-photography/17565/william-eggleston-the-photographers-gallery-all-that-goes-unnoticed", "https://images-prod.anothermag.com/1050/0-0-2923-1949/azure/another-prod/470/9/479582.jpg", "2026-10-14"],
-["Adrian Joffe: “Six Is New Again”", "https://www.anothermag.com/art-photography/17567/comme-des-garcons-six-magazine-dover-street-market-frieze-adrian-joffe", "https://images-prod.anothermag.com/1050/0-22-1389-926/azure/another-prod/470/9/479594.jpg", "2026-10-13"]
-]]
-};
+let SNAP = {};      // key -> {label, captured, rows}
 
 /* ===========================================================
    NO FEED — open these yourself
@@ -444,9 +397,18 @@ function niceDate(d){
 }
 
 /* ---------- data ---------- */
-function seedSnapshot(){
-  for (const [key,[label,rows]] of Object.entries(BAKED))
+async function loadSnapshot(){
+  try{
+    const r = await fetch("snapshot.json?t=" + Date.now(), {cache:"no-store"});
+    const j = await r.json();
+    if(!j || !j.sources) throw new Error("shape");
+    SNAP = j.sources;
+  }catch(e){ return false; }   // keep whatever snapshot we already had
+  /* swap the old snapshot cards for the new ones */
+  ITEMS = ITEMS.filter(x => { if(x.live) return true; seenUrl.delete(x.u); return false; });
+  for (const [key,{label,rows}] of Object.entries(SNAP))
     rows.forEach(r => push({src:key, label, t:clean(r[0]), u:r[1], i:r[2], d:r[3]||"", live:false}));
+  return true;
 }
 const seenUrl = new Set();
 function push(it){
@@ -466,7 +428,7 @@ function bestImage(media){
 
 async function loadShopify(key,label,base,path){
   const c = new AbortController(); const kill = setTimeout(()=>c.abort(), 18000);
-  const r = await fetch(base + path + "?limit=250", {signal:c.signal});
+  const r = await fetch(base + path + "?limit=250", {signal:c.signal, cache:"no-store"});
   clearTimeout(kill);
   const j = await r.json();
   if(!j || !Array.isArray(j.products)) throw new Error("shape");
@@ -490,7 +452,7 @@ async function loadLive([key,label,base,path,kind]){
   }
   try{
     const c = new AbortController(); const kill = setTimeout(()=>c.abort(), 18000);
-    const r = await fetch(base + path + "?per_page=30&_embed=wp:featuredmedia", {signal:c.signal});
+    const r = await fetch(base + path + "?per_page=30&_embed=wp:featuredmedia", {signal:c.signal, cache:"no-store"});
     clearTimeout(kill);
     const j = await r.json();
     if(!Array.isArray(j)) throw new Error("shape");
@@ -706,8 +668,10 @@ function paintSources(report){
   if (report){
     const dead = report.filter(r=>!r.ok).map(r=>r.label);
     const liveN = report.filter(r=>r.ok).length;
+    const snaps = Object.values(SNAP).map(s => s.label + " " + niceDate(s.captured)).join(" · ");
     $("#feednote").textContent =
-      "Green = fetched live just now (" + liveN + " magazines). Amber = a snapshot (Hyperallergic, AnOther: 1 Nov 2026 · Frieze: 17 Sep 2026); ask Claude to refresh it."
+      "Green = fetched live (" + liveN + " magazines, " + lastPull + "). Amber = a saved snapshot"
+      + (snaps ? " (" + snaps + ")" : "") + "; Hyperallergic and AnOther update daily, Frieze only by hand."
       + (dead.length ? " Couldn't reach: " + dead.join(", ") + "." : "");
   }
 }
@@ -788,26 +752,49 @@ addEventListener("mousemove", stir);
 addEventListener("pointerdown", stir);
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) last = 0; });
 
+/* ---------- refresh ---------- */
+let lastPull = "not yet", pulling = false;
+async function pullLive(){
+  const before = ITEMS.length;
+  const report = await Promise.all(LIVE.map(loadLive));
+  lastPull = "at " + new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+  const cur = QUEUE[idx];
+  rebuild(cur && cur.u);
+  paintSources(report);
+  if (!booted) show(); else warm();
+  return {report, fresh: ITEMS.length - before};
+}
+async function refreshAll(){
+  if (pulling) return;
+  pulling = true;
+  const btn = $("#t-refresh"); btn.classList.add("busy");
+  toast("Refreshing every site…");
+  const snapBefore = new Set(ITEMS.filter(x=>!x.live).map(x=>x.u));
+  const liveBefore = ITEMS.filter(x=>x.live).length;
+  try{
+    await loadSnapshot();
+    await pullLive();
+    const n = (ITEMS.filter(x=>x.live).length - liveBefore)
+            + ITEMS.filter(x=>!x.live && !snapBefore.has(x.u)).length;
+    toast(n > 0 ? n + " new pictures joined the tray" : "Up to date — nothing new yet");
+  } finally {
+    pulling = false; btn.classList.remove("busy");
+  }
+}
+$("#t-refresh").onclick = refreshAll;
+
 /* ---------- boot ---------- */
 load();
 $("#t-pace").textContent = pace ? pace + "s" : "Hold";
 $("#p-order").textContent = "Order: " + (order === "shuffle" ? "shuffled" : "newest first");
 slots = [makeSlot(), makeSlot()];
-seedSnapshot();
 paintRail(); paintSaved(); paintSources(null);
-rebuild(); show();
 requestAnimationFrame(tick);
+loadSnapshot().then(()=>{ const cur = QUEUE[idx]; rebuild(cur && cur.u); paintSources(); if(!booted) show(); });
 
 /* live feeds fill in behind the snapshot, without moving what you're looking at */
 $("#bootnote").textContent = "Pulling " + LIVE.length + " magazines…";
-Promise.all(LIVE.map(loadLive)).then(report=>{
-  const cur = QUEUE[idx];
-  rebuild(cur && cur.u);
-  paintSources(report);
-  const n = report.reduce((a,r)=>a+r.n,0);
-  if (n) toast(n + " fresh pictures joined the tray");
-  warm();
-});
+pullLive().then(({fresh})=>{ if (fresh) toast(fresh + " fresh pictures joined the tray"); });
 </script>
 </body>
 </html>
